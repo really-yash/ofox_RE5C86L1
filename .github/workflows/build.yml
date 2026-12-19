@@ -1,5 +1,7 @@
 name: OrangeFox RMX3870
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+concurrency: rmx3870-build
 permissions:
   contents: read
 
