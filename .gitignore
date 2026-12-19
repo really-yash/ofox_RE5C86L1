@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.img
+!recovery/root/vendor/firmware/tp/**/*.img
+*.zip
+*.log

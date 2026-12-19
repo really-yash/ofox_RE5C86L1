@@ -1,0 +1,33 @@
+# OrangeFox for realme P1 5G
+
+Experimental first-boot tree for **RMX3870 / RE5C86L1**, stock RMX3870_15.0.0.940(EX01). No hardware validation. **Do not flash.** A broken vendor_boot can prevent both Android and recovery from starting.
+
+Targets OrangeFox fox_12.1, vendor_boot v4, MT6877, virtual A/B, GKI 6.6.82. The reference template contains the stock platform ramdisk, DTB and an empty recovery slot. **Never flash the template.** Other firmware builds and models are unsupported.
+
+## Scope
+
+The first milestone is a visible 1080×2400 recovery UI, working input and USB diagnostics. There is no standalone recovery partition. The build keeps the installed boot, init_boot and dtbo partitions out of the build target. It uses the [OrangeFox reference image hook](https://wiki.orangefox.tech/dev/build_vars) to replace the named recovery fragment and keep the stock DTB, command line, first-stage fstab and kernel modules. See the [Android vendor boot layout](https://source.android.com/docs/core/architecture/partitions/vendor-boot-partitions).
+
+* Display settings use the reported 4095-step backlight and portrait theme. The stock panel and touch modules are in the platform ramdisk. Touch firmware comes from the original recovery. No proprietary touch service has been ported.
+* The fstab describes this build's EROFS logical partitions, F2FS data and ext4 metadata. No slot is hardcoded. The OEM's legacy recovery and preloader aliases are deliberately omitted.
+* Data decryption, MTP, haptics, fastbootd, OTA installation, backups and restores are outside the first-boot test. Do not format data if storage appears empty or encrypted.
+
+## Building
+
+Use the manual **OrangeFox RMX3870** workflow under Actions, or a clean Linux x86_64 [OrangeFox 12.1 source checkout](https://gitlab.com/OrangeFox/sync) with Python 3.9+ and lz4. From its root run
+
+```sh
+git clone -b fox_12.1 https://github.com/really-yash/ofox_RE5C86L1.git device/realme/RE5C86L1
+bash device/realme/RE5C86L1/tools/build.sh
+```
+
+The wrapper sources the device environment before lunch and builds vendorbootimage. Only consider the validated output at out/target/product/RE5C86L1/vendor_boot.img for further **offline inspection**. A missing OrangeFox post-build hook can leave an incomplete image even if compilation succeeds. Discard intermediate images and installer ZIPs.
+
+Run `python3 tools/verify.py` from the tree to verify the reference or pass a candidate image path to check both. To reproduce the template, run `python3 tools/extract.py /path/to/stock/vendor_boot.img`. The original stock input SHA-256 is `d8cae282d4425621f29b6d3c0d132db17d7bc675ad9e6f1f1e4a7349ef830c9d`. This pins the supplied dump and does not prove OEM authenticity. Passing checks cannot establish bootloader acceptance, AVB compatibility, display, touch or successful boot.
+
+## Before any hardware trial
+
+The dump was captured on slot B and lists virtual A/B copy-on-write partitions. Check the live device for pending updates or merges. Do not test during an update. Confirm the exact model, firmware and slot, back up data and the current matching stock images off-device, and independently verify a restore route that works with Android and recovery unavailable. A vendor_boot image cannot be used as a standalone boot image. No flashing or bootloader changes are automated here.
+
+
+The build uses automatic parallelism as in [Heppy Singh’s tornado workflow](https://github.com/heppysingh/ofox_tornado/blob/HEAD/.github/workflows/build.yml). No Redmi partition values or binaries are used. The final image has a local hash footer and lacks an OEM signature. The private device dump and complete OEM recovery are excluded.

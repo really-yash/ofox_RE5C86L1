@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run from the root of a clean fox_12.1 checkout.
+tree=device/realme/RE5C86L1
+export LC_ALL=C
+export FOX_BUILD_DEVICE=RE5C86L1
+export ALLOW_MISSING_DEPENDENCIES=true
+python3 "$tree/tools/verify.py" || exit 1
+# The upstream script ends with an optional file test that can return 1.
+source build/envsetup.sh
+declare -F lunch mka gettop >/dev/null && [[ -n "$FOX_MANIFEST_ROOT" ]] || {
+    echo "OrangeFox build environment missing" >&2
+    exit 1
+}
+source "$tree/vendorsetup.sh" || exit 1
+lunch twrp_RE5C86L1-eng || exit 1
+grep -Fq "$FOX_REFERENCE_VENDOR_BOOT_IMAGE" /tmp/RE5C86L1/fox_env.sh || {
+    echo "Reference hook missing from the lunch environment" >&2
+    exit 1
+}
+mka vendorbootimage || exit 1
+image="$ANDROID_PRODUCT_OUT/vendor_boot.img"
+# OrangeFox repacks the template after AOSP's initial signing step. Recreate
+# the local hash footer for the final contents. No OEM signing keys are used.
+"$ANDROID_HOST_OUT/bin/avbtool" add_hash_footer --image "$image" \
+    --partition_size 67108864 --partition_name vendor_boot || exit 1
+python3 "$tree/tools/verify.py" "$image"

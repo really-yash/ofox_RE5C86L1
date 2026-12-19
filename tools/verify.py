@@ -1,0 +1,101 @@
+"""Check RMX3870 reference files and, optionally, an OrangeFox vendor_boot."""
+from hashlib import sha256
+from pathlib import Path
+from struct import unpack_from
+import subprocess
+import sys
+
+TREE = Path(__file__).resolve().parents[1]
+STOCK = 'd8cae282d4425621f29b6d3c0d132db17d7bc675ad9e6f1f1e4a7349ef830c9d'
+TEMPLATE = '784fcedd41f7380e234d5e4a2399294b4de16933983c6cb221f1015d194904ae'
+TOUCH = '266c7054fab883182cff2c8d239f62cd7c674443c5c923c44a4a12f4aab68249'
+SIZE = 67108864
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit('FAIL: ' + message)
+
+
+def align(n, size):
+    return (n + size - 1) // size * size
+
+
+def split(blob):
+    require(4096 <= len(blob) <= SIZE, 'vendor_boot size')
+    h = unpack_from('<8s5I2048sI16sIIQ4I', blob)
+    require(h[:5] == (b'VNDRBOOT', 4, 4096, 0x40080000, 0x51100000), 'header or addresses')
+    require(h[7:] == (0x47c80000, bytes(16), 2128, 228611, 0x47c80000,
+                      216, 2, 108, 0), 'DTB, ramdisk count or bootconfig')
+    dt = 4096 + align(h[5], 4096)
+    table = dt + align(h[10], 4096)
+    require(table + 4096 <= len(blob), 'truncated image')
+    base, off, kind, name, ids = unpack_from('<III32s64s', blob, table)
+    require((off, kind, name, ids) == (0, 1, bytes(32), bytes(64)), 'platform entry')
+    rec, off, kind, name, ids = unpack_from('<III32s64s', blob, table + 108)
+    require((off, kind, name.rstrip(b'\0'), ids) == (base, 2, b'recovery', bytes(64))
+            and rec > 0 and base + rec == h[5], 'recovery entry')
+    return (h[6], blob[dt:dt+h[10]], blob[4096:4096+base]), blob[4096+base:4096+h[5]]
+
+
+def files(fragment):
+    require(fragment.startswith(b'\x02\x21\x4c\x18'), 'expected legacy LZ4')
+    data = subprocess.check_output(['lz4', '-dc'], input=fragment)
+    entries = {}
+    pos = 0
+    while True:
+        require(data[pos:pos+6] == b'070701', 'invalid newc archive')
+        fields = [int(data[pos+i:pos+i+8], 16) for i in range(6, 110, 8)]
+        end = pos + 110 + fields[11]
+        path = data[pos+110:end-1].decode().removeprefix('./')
+        if path == 'TRAILER!!!':
+            return entries
+        start = align(end, 4)
+        end = start + fields[6]
+        require(end <= len(data) and path not in entries, 'truncated or duplicate ' + path)
+        entries[path] = data[start:end]
+        pos = align(end, 4)
+
+
+def main():
+    stock = (TREE / 'prebuilt/vendor_boot.template').read_bytes()
+    require(sha256(stock).hexdigest() == TEMPLATE, 'template SHA-256 mismatch')
+    original, recovery = split(stock)
+    require(original[1] == (TREE / 'prebuilt/dtb').read_bytes(), 'prebuilt DTB mismatch')
+    modules = files(original[2])
+    load = modules['lib/modules/modules.load.recovery'].decode().split()
+    for module in load:
+        require('lib/modules/' + module in modules, 'missing ' + module)
+    require(not files(recovery), 'expected an empty recovery slot')
+    root = TREE / 'recovery/root'
+    firmware = {}
+    hashes = sha256()
+    for f in sorted((root / 'vendor/firmware/tp').rglob('*')):
+        if f.is_file():
+            path = str(f.relative_to(root))
+            firmware[path] = f.read_bytes()
+            hashes.update(path.encode() + b'\0' + sha256(firmware[path]).digest())
+    require(len(firmware) == 92 and hashes.hexdigest() == TOUCH, 'touch firmware inventory')
+    print(f'Reference verified: {len(load)} modules, {len(firmware)} touch files')
+    if len(sys.argv) == 1:
+        return
+    candidate = Path(sys.argv[1]).read_bytes()
+    preserved, changed = split(candidate)
+    require(original == preserved, 'command line, DTB or platform ramdisk changed')
+    require(changed != recovery, 'recovery placeholder still present')
+    image = files(changed)
+    for path in ('init', 'system/bin/init', 'system/bin/recovery', 'init.recovery.service.rc',
+                 'twres/ui.xml', 'twres/pages/customization.xml'):
+        require(image.get(path), 'missing ' + path)
+    for path, value in firmware.items():
+        require(image.get(path) == value, 'built firmware ' + path)
+    for target, local in [('system/etc/recovery.fstab', 'recovery.fstab'),
+                          ('init.recovery.mt6877.rc', 'recovery/root/init.recovery.mt6877.rc')]:
+        require(image.get(target) == (TREE / local).read_bytes(), 'wrong ' + target)
+    require(not any(p.startswith('lib/modules/') for p in image), 'module overlay')
+    print('Layout checks passed. Boot and AVB acceptance untested.')
+    print('SHA-256:', sha256(candidate).hexdigest())
+
+
+if __name__ == '__main__':
+    main()
