@@ -9,7 +9,7 @@ Targets OrangeFox fox_12.1, vendor_boot v4, MT6877, virtual A/B, GKI 6.6.82. The
 The first milestone is a visible 1080×2400 recovery UI, working input and USB diagnostics. There is no standalone recovery partition. The build keeps the installed boot, init_boot and dtbo partitions out of the build target. It uses the [OrangeFox reference image hook](https://wiki.orangefox.tech/dev/build_vars) to replace the named recovery fragment and keep the stock DTB, command line, first-stage fstab and kernel modules. See the [Android vendor boot layout](https://source.android.com/docs/core/architecture/partitions/vendor-boot-partitions).
 
 * Display settings use the reported 4095-step backlight and portrait theme. The stock panel and touch modules are in the platform ramdisk. Touch firmware comes from the original recovery. No proprietary touch service has been ported.
-* The fstab describes this build's EROFS logical partitions, F2FS data and ext4 metadata. No slot is hardcoded. The OEM's legacy recovery and preloader aliases are deliberately omitted.
+* The fstab describes this build's EROFS logical partitions, F2FS data and ext4 metadata. No slot is hardcoded. The fox_12.1 build group only accepts seven standard names. system_dlkm stays in the runtime fstab. Do not use this tree to build super or an OTA. The OEM's legacy recovery and preloader aliases are deliberately omitted.
 * Data decryption, MTP, haptics, fastbootd, OTA installation, backups and restores are outside the first-boot test. Do not format data if storage appears empty or encrypted.
 
 ## Building
@@ -21,7 +21,7 @@ git clone -b fox_12.1 https://github.com/really-yash/ofox_RE5C86L1.git device/re
 bash device/realme/RE5C86L1/tools/build.sh
 ```
 
-The wrapper sources the device environment before lunch and builds vendorbootimage. Only consider the validated output at out/target/product/RE5C86L1/vendor_boot.img for further **offline inspection**. A missing OrangeFox post-build hook can leave an incomplete image even if compilation succeeds. Discard intermediate images and installer ZIPs.
+The wrapper sources the device environment before lunch and builds vendorbootimage. Only consider the validated output at out/target/product/RE5C86L1/vendor_boot.img for further **offline inspection**. A missing OrangeFox post-build hook can leave an incomplete image even if compilation succeeds. The installer ZIP is disabled because it would be packaged before the final AVB footer. Ignore intermediate images. The wrapper verifies the hash with avbtool.
 
 Run `python3 tools/verify.py` from the tree to verify the reference or pass a candidate image path to check both. To reproduce the template, run `python3 tools/extract.py /path/to/stock/vendor_boot.img`. The original stock input SHA-256 is `d8cae282d4425621f29b6d3c0d132db17d7bc675ad9e6f1f1e4a7349ef830c9d`. This pins the supplied dump and does not prove OEM authenticity. Passing checks cannot establish bootloader acceptance, AVB compatibility, display, touch or successful boot.
 

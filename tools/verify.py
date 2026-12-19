@@ -80,7 +80,14 @@ def main():
     if len(sys.argv) == 1:
         return
     candidate = Path(sys.argv[1]).read_bytes()
-    preserved, changed = split(candidate)
+    require(len(candidate) == SIZE and candidate[-64:-60] == b'AVBf', 'missing or misplaced AVB footer')
+    payload, offset, length = unpack_from('>QQQ', candidate, len(candidate) - 52)
+    require(0 < payload <= offset and offset + length <= SIZE - 64 and length >= 256
+            and candidate[offset:offset+4] == b'AVB0', 'invalid vbmeta range')
+    require(unpack_from('>I', candidate, offset + 28)[0] == 0 and
+            unpack_from('>QII', candidate, offset + 112) == (0, 0, 0),
+            'unexpected AVB algorithm, rollback or flags')
+    preserved, changed = split(candidate[:payload])
     require(original == preserved, 'command line, DTB or platform ramdisk changed')
     require(changed != recovery, 'recovery placeholder still present')
     image = files(changed)
