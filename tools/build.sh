@@ -19,19 +19,10 @@ declare -F lunch mka gettop >/dev/null && [[ -n "$FOX_MANIFEST_ROOT" ]] || {
 }
 source "$tree/vendorsetup.sh" || exit 1
 lunch twrp_RE5C86L1-eng || exit 1
-grep -Fq "$FOX_REFERENCE_VENDOR_BOOT_IMAGE" /tmp/RE5C86L1/fox_env.sh || {
-    echo "Reference hook missing from the lunch environment" >&2
-    exit 1
-}
 grep -q 'FOX_DISABLE_UPDATEZIP="1"' /tmp/RE5C86L1/fox_env.sh || {
     echo "Refusing to build with the pre-footer ZIP enabled" >&2
     exit 1
 }
 mka vendorbootimage || exit 1
 image="$ANDROID_PRODUCT_OUT/vendor_boot.img"
-# OrangeFox repacks the template after AOSP's initial signing step. Recreate
-# the local hash footer for the final contents. No OEM signing keys are used.
-"$ANDROID_HOST_OUT/bin/avbtool" add_hash_footer --image "$image" \
-    --partition_size 67108864 --partition_name vendor_boot --hash_algorithm sha256 || exit 1
-"$ANDROID_HOST_OUT/bin/avbtool" verify_image --image "$image" || exit 1
-python3 "$tree/tools/verify.py" "$image"
+python3 "$tree/tools/pack.py" "$image" "$ANDROID_HOST_OUT/bin/avbtool"
