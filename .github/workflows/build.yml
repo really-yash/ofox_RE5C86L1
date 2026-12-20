@@ -61,9 +61,11 @@ jobs:
           rsync -a --exclude=.git --exclude=.github ./ "$HOME/fox/$tree"/
           cd "$HOME/fox"
           bash "$tree/tools/build.sh"
+          cp out/target/product/RE5C86L1/vendor_boot.img "$GITHUB_WORKSPACE/ofox.img"
+          cmp out/target/product/RE5C86L1/vendor_boot.img "$GITHUB_WORKSPACE/ofox.img"
       - uses: actions/upload-artifact@v5
         with:
           name: RMX3870-experimental-UNTESTED
-          path: ~/fox/out/target/product/RE5C86L1/vendor_boot.img
+          path: ofox.img
           if-no-files-found: error
           retention-days: 7
