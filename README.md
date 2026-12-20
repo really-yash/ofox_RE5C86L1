@@ -31,3 +31,13 @@ The dump was captured on slot B and lists virtual A/B copy-on-write partitions. 
 
 
 The build uses automatic parallelism as in [Heppy Singh’s tornado workflow](https://github.com/heppysingh/ofox_tornado/blob/HEAD/.github/workflows/build.yml). No Redmi partition values or binaries are used. The final image has a local hash footer and lacks an OEM signature. The private device dump and complete OEM recovery are excluded.
+
+## Checking both slots without flashing
+
+The same image is intended for either slot with matching firmware. Before testing, download [check-slots.sh](tools/check-slots.sh) to the P1's Download folder. Review the script, then run it in a shell on the rooted P1 while Android is running.
+
+```sh
+su -c 'sh /sdcard/Download/check-slots.sh'
+```
+
+The script reports the running and next boot slots, update status, boot flags and partition sizes. It checks both vendor_boot hashes against the supplied dump and compares boot, init_boot and dtbo between A and B. A difference can reflect an older OTA or root modifications. Investigate a HOLD before proceeding. A match cannot prove that recovery will boot or that you can restore the phone. Keep one slot untouched and maintain a separate matching backup. See the [Android A/B slot documentation](https://source.android.com/docs/core/ota/ab/ab_implement).
