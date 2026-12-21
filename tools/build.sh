@@ -26,6 +26,6 @@ grep -q 'FOX_DISABLE_UPDATEZIP="1"' /tmp/RE5C86L1/fox_env.sh || {
     echo "Refusing to build with the pre-footer ZIP enabled" >&2
     exit 1
 }
-mka vendorbootimage || exit 1
+mka -j"${OFOX_BUILD_JOBS:-$(nproc)}" vendorbootimage || exit 1
 image="$ANDROID_PRODUCT_OUT/vendor_boot.img"
 python3 "$tree/tools/pack.py" "$image" "$ANDROID_HOST_OUT/bin/avbtool"
