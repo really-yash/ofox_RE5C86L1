@@ -21,7 +21,7 @@ declare -F lunch mka gettop >/dev/null && [[ -n "$FOX_MANIFEST_ROOT" ]] || {
     exit 1
 }
 source "$tree/vendorsetup.sh" || exit 1
-lunch twrp_RE5C86L1-trunk_staging-eng || exit 1
+lunch twrp_RE5C86L1-ap2a-eng || exit 1
 grep -q 'FOX_DISABLE_UPDATEZIP="1"' /tmp/RE5C86L1/fox_env.sh || {
     echo "Refusing to build with the pre-footer ZIP enabled" >&2
     exit 1
