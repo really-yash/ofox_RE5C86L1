@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# Run from the root of a clean fox_12.1 checkout.
+# Run from the root of a clean fox_14.1 checkout.
 tree=device/realme/RE5C86L1
 export LC_ALL=C
 export FOX_BUILD_DEVICE=RE5C86L1
 export ALLOW_MISSING_DEPENDENCIES=true
 python3 "$tree/tools/verify.py" || exit 1
-# fox_12.1 uses AID_MEDIA_RW even without the MTP/crypto includes.
+# The vendor partition is available just before recovery starts FBE.
 pm=bootable/recovery/partitionmanager.cpp
-if grep -qw AID_MEDIA_RW "$pm" && ! grep -Fq '#include <private/android_filesystem_config.h>' "$pm"; then
-    sed -i '0,/^#include <stdio.h>$/s|^#include <stdio.h>$|#include <private/android_filesystem_config.h>\n&|' "$pm" || exit 1
-    grep -Fq '#include <private/android_filesystem_config.h>' "$pm" || exit 1
+if ! grep -q 'StartP1Trustonic' "$pm"; then
+    patch --batch -p1 < "$tree/tools/trustonic.patch" || exit 1
 fi
+grep -q 'aidl/android/hardware/gatekeeper/IGatekeeper.h' system/vold/Decrypt.cpp || {
+    echo "Missing AIDL Gatekeeper support in system/vold" >&2
+    exit 1
+}
 # The upstream script ends with an optional file test that can return 1.
 source build/envsetup.sh
 declare -F lunch mka gettop >/dev/null && [[ -n "$FOX_MANIFEST_ROOT" ]] || {
@@ -18,7 +21,7 @@ declare -F lunch mka gettop >/dev/null && [[ -n "$FOX_MANIFEST_ROOT" ]] || {
     exit 1
 }
 source "$tree/vendorsetup.sh" || exit 1
-lunch twrp_RE5C86L1-eng || exit 1
+lunch twrp_RE5C86L1-trunk_staging-eng || exit 1
 grep -q 'FOX_DISABLE_UPDATEZIP="1"' /tmp/RE5C86L1/fox_env.sh || {
     echo "Refusing to build with the pre-footer ZIP enabled" >&2
     exit 1

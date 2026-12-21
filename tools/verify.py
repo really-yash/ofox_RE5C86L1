@@ -92,8 +92,15 @@ def main():
     require(changed != recovery, 'recovery placeholder still present')
     image = files(changed)
     for path in ('init', 'system/bin/init', 'system/bin/recovery', 'init.recovery.service.rc',
+                 'system/bin/keystore2', 'system/etc/init/keystore2.rc', 'system/bin/adbd',
                  'twres/ui.xml', 'twres/pages/customization.xml'):
         require(image.get(path), 'missing ' + path)
+    require(b'RMX3870 FBE:' in image['system/bin/recovery'], 'Trustonic startup hook')
+    manifests = list((root / 'vendor/etc/vintf/manifest').glob('*trustonic*.xml'))
+    require(len(manifests) == 4, 'Trustonic manifest count')
+    for manifest in manifests:
+        path = str(manifest.relative_to(root))
+        require(image.get(path) == manifest.read_bytes(), 'HAL declaration ' + path)
     for path, value in firmware.items():
         require(image.get(path) == value, 'built firmware ' + path)
     for target, local in [('system/etc/recovery.fstab', 'recovery.fstab'),

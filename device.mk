@@ -1,7 +1,7 @@
 $(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota/compression.mk)
 
-# The hardware launched at API 34. The recovery-only fox_12.1 SDK stops at 32.
-PRODUCT_SHIPPING_API_LEVEL := 32
+PRODUCT_SHIPPING_API_LEVEL := 34
+PRODUCT_TARGET_VNDK_VERSION := 34
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
 PRODUCT_BUILD_BOOT_IMAGE := false
 PRODUCT_BUILD_VENDOR_BOOT_IMAGE := true

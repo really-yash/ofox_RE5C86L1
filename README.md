@@ -1,23 +1,27 @@
 # OrangeFox for realme P1 5G
 
-Experimental first-boot tree for **RMX3870 / RE5C86L1**, stock RMX3870_15.0.0.940(EX01). No hardware validation. **Do not flash.** A broken vendor_boot can prevent both Android and recovery from starting.
+Experimental first-boot tree for **RMX3870 / RE5C86L1**, stock RMX3870_15.0.0.940(EX01). The first 12.1 image booted with working touch. This 14.1 test build is unverified. **Do not flash.** A broken vendor_boot can prevent both Android and recovery from starting.
 
-Targets OrangeFox fox_12.1, vendor_boot v4, MT6877, virtual A/B, GKI 6.6.82. The reference template contains the stock platform ramdisk, DTB and an empty recovery slot. **Never flash the template.** Other firmware builds and models are unsupported.
+Targets OrangeFox fox_14.1, vendor_boot v4, MT6877, virtual A/B, GKI 6.6.82. The reference template contains the stock platform ramdisk, DTB and an empty recovery slot. **Never flash the template.** Other firmware builds and models are unsupported.
+
+## Android 15 storage test
+
+This branch uses Android 14 based OrangeFox 14.1 to support AIDL Gatekeeper, KeyMint and file-based encryption. It runs the Trustonic services from the installed vendor partition after OrangeFox maps it. It uses the original credential prompt. The four HAL declarations come from the stock recovery. The service paths still need confirmation on hardware. If storage stays locked, do not wipe data or metadata. Collect only the RMX3870 FBE messages from /tmp/recovery.log and the three service states. Never send a PIN, pattern, password or encryption keys.
 
 ## Scope
 
 The first milestone is a visible 1080×2400 recovery UI, working input and USB diagnostics. There is no standalone recovery partition. The build keeps the installed boot, init_boot and dtbo partitions out of the build target. It uses [tools/pack.py](tools/pack.py) to replace the named recovery fragment and keep the stock DTB, command line, first-stage fstab and kernel modules. See the [Android vendor boot layout](https://source.android.com/docs/core/architecture/partitions/vendor-boot-partitions).
 
 * Display settings use the reported 4095-step backlight and portrait theme. The stock panel and touch modules are in the platform ramdisk. Touch firmware comes from the original recovery. No proprietary touch service has been ported.
-* The fstab describes this build's EROFS logical partitions, F2FS data and ext4 metadata. No slot is hardcoded. The fox_12.1 build group only accepts seven standard names. system_dlkm stays in the runtime fstab. Do not use this tree to build super or an OTA. The OEM's legacy recovery and preloader aliases are deliberately omitted.
-* Data decryption, MTP, haptics, fastbootd, OTA installation, backups and restores are outside the first-boot test. Do not format data if storage appears empty or encrypted.
+* The fstab describes this build's EROFS logical partitions, F2FS data and ext4 metadata. No slot is hardcoded. The build group includes system_dlkm. Do not use this tree to build super or an OTA. The OEM's legacy recovery and preloader aliases are deliberately omitted.
+* MTP, haptics, fastbootd, OTA installation, backups and restores are outside the first-boot test. Do not format data if storage appears empty or encrypted.
 
 ## Building
 
 Use the manual **OrangeFox RMX3870** workflow under Actions, or a clean Linux x86_64 [OrangeFox 12.1 source checkout](https://gitlab.com/OrangeFox/sync) with Python 3.9+ and lz4. From its root run
 
 ```sh
-git clone -b fox_12.1 https://github.com/really-yash/ofox_RE5C86L1.git device/realme/RE5C86L1
+git clone -b fox_14.1 https://github.com/really-yash/ofox_RE5C86L1.git device/realme/RE5C86L1
 bash device/realme/RE5C86L1/tools/build.sh
 ```
 

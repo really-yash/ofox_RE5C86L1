@@ -1,0 +1,58 @@
+--- a/bootable/recovery/partitionmanager.cpp
++++ b/bootable/recovery/partitionmanager.cpp
+@@ -50,4 +50,6 @@
+ #include <android-base/logging.h>
+ #include <android-base/properties.h>
++#include <android/binder_manager.h>
++#include <android/binder_ibinder.h>
+ #include <android-base/strings.h>
+ #include <fstab/fstab.h>
+@@ -677,4 +679,42 @@
+ }
+ 
++#ifdef TW_INCLUDE_CRYPTO
++// Start stock services only after OrangeFox has mapped the active vendor slot.
++// The key and credential operations remain with the platform and stock TEE.
++static bool StartP1Trustonic() {
++    for (const char* file : {
++             "/vendor/bin/mcDriverDaemon",
++             "/vendor/bin/hw/android.hardware.security.keymint@3.0-service.trustonic_norkp",
++             "/vendor/bin/hw/android.hardware.gatekeeper-service.trustonic"}) {
++        if (access(file, X_OK) != 0) {
++            LOGERR("RMX3870 FBE: unavailable %s\n", file);
++            return false;
++        }
++    }
++    if (!android::base::SetProperty("recovery.p1.start_hal", "1")) {
++        LOGERR("RMX3870 FBE: failed to trigger Trustonic startup\n");
++        return false;
++    }
++    int remaining = 200;
++    for (const char* name : {
++             "android.hardware.security.keymint.IKeyMintDevice/default",
++             "android.hardware.gatekeeper.IGatekeeper/default",
++             "android.system.keystore2.IKeystoreService/default"}) {
++        AIBinder* service = nullptr;
++        while (!(service = AServiceManager_checkService(name)) && remaining > 0) {
++            --remaining;
++            usleep(100000);
++        }
++        if (!service) {
++            LOGERR("RMX3870 FBE: timeout waiting for %s\n", name);
++            return false;
++        }
++        AIBinder_decStrong(service);
++    }
++    LOGINFO("RMX3870 FBE: Trustonic and Keystore2 registered\n");
++    return true;
++}
++#endif
++
+ void TWPartitionManager::Decrypt_Data() {
+ 	#ifdef TW_INCLUDE_CRYPTO
+@@ -687,4 +727,5 @@
+ 				Mount_By_Path(Decrypt_Data->Key_Directory, false);
+ 		if (!Decrypt_Data->Key_Directory.empty()) {
++			if (!StartP1Trustonic()) return;
+ 			Set_Crypto_Type("file");
+ #ifdef TW_INCLUDE_FBE_METADATA_DECRYPT

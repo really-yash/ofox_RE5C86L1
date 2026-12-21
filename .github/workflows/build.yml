@@ -41,14 +41,14 @@ jobs:
           git config --global color.ui false
           sudo apt-get clean
           python3 tools/verify.py
-      - name: Sync OrangeFox 12.1
+      - name: Sync OrangeFox 14.1
         working-directory: /tmp
         run: |
           git clone https://gitlab.com/OrangeFox/sync.git fox-sync
           cd fox-sync
           git checkout d13bd8f021bb3c5223fc354e9e623dd01619f380
-          sed -i 's/git clone /git clone --depth=1 /g' orangefox_sync.sh
-          ./orangefox_sync.sh --branch 12.1 --path "$HOME/fox"
+          sed -i 's/git clone \$URL/git clone --depth=1 $URL/g' orangefox_sync.sh
+          ./orangefox_sync.sh --branch 14.1 --path "$HOME/fox"
           cd "$HOME/fox"
           # All repo worktrees are populated. OrangeFox sources have separate Git checkouts.
           du -sh .repo
@@ -65,7 +65,7 @@ jobs:
           cmp out/target/product/RE5C86L1/vendor_boot.img "$GITHUB_WORKSPACE/ofox.img"
       - uses: actions/upload-artifact@v5
         with:
-          name: RMX3870-experimental-UNTESTED
+          name: RMX3870-14.1-FBE-TEST
           path: ofox.img
           if-no-files-found: error
           retention-days: 7
