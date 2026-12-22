@@ -7,13 +7,30 @@
 +#include <android/binder_ibinder.h>
  #include <android-base/strings.h>
  #include <fstab/fstab.h>
-@@ -677,4 +679,42 @@
+@@ -677,4 +679,65 @@
  }
  
 +#ifdef TW_INCLUDE_CRYPTO
 +// Start stock services only after OrangeFox has mapped the active vendor slot.
 +// The key and credential operations remain with the platform and stock TEE.
 +static bool StartP1Trustonic() {
++    std::string props;
++    if (!android::base::ReadFileToString("/vendor/build.prop", &props) ||
++        props.find("\nro.vendor.build.version.incremental=1762018389218\n") == std::string::npos ||
++        props.find("\nro.vendor.build.security_patch=2025-10-01\n") == std::string::npos) {
++        LOGERR("RMX3870 FBE: expected P1 .940 vendor unavailable\n");
++        return false;
++    }
++    for (const char* file : {
++             "/dev/p1-binder/libbinder.so",
++             "/dev/p1-binder/libbinder_ndk.so",
++             "/vendor/lib64/libc++.so",
++             "/vendor/lib64/libMcClient.so"}) {
++        if (access(file, R_OK) != 0) {
++            LOGERR("RMX3870 FBE: missing runtime %s\n", file);
++            return false;
++        }
++    }
 +    for (const char* file : {
 +             "/vendor/bin/mcDriverDaemon",
 +             "/vendor/bin/hw/android.hardware.security.keymint@3.0-service.trustonic_norkp",
@@ -39,6 +56,12 @@
 +        }
 +        if (!service) {
 +            LOGERR("RMX3870 FBE: timeout waiting for %s\n", name);
++            for (const char* prop : {"ro.vendor.trustonic.ready", "init.svc.mobicore",
++                                    "init.svc.vendor.keymint-trustonic",
++                                    "init.svc.vendor.gatekeeper-default", "init.svc.keystore2"}) {
++                LOGINFO("RMX3870 FBE: %s=%s\n", prop,
++                        android::base::GetProperty(prop, "unset").c_str());
++            }
 +            return false;
 +        }
 +        AIBinder_decStrong(service);
@@ -50,9 +73,26 @@
 +
  void TWPartitionManager::Decrypt_Data() {
  	#ifdef TW_INCLUDE_CRYPTO
-@@ -687,4 +727,5 @@
+@@ -687,4 +750,13 @@
  				Mount_By_Path(Decrypt_Data->Key_Directory, false);
  		if (!Decrypt_Data->Key_Directory.empty()) {
++			if (!Key_Directory_Partition || !Key_Directory_Partition->Is_Mounted()) {
++				LOGERR("RMX3870 FBE: metadata unavailable\n");
++				return;
++			}
++			if (!Is_Mounted_By_Path("/vendor") && !Mount_By_Path("/vendor", false)) {
++				LOGERR("RMX3870 FBE: vendor mount failed\n");
++				return;
++			}
 +			if (!StartP1Trustonic()) return;
  			Set_Crypto_Type("file");
  #ifdef TW_INCLUDE_FBE_METADATA_DECRYPT
+@@ -703 +775 @@
+-						LOGERR("Unable to decrypt FBE device\n");
++						LOGERR("RMX3870 FBE: device storage setup failed\n");
+@@ -707 +779 @@
+-					LOGINFO("Failed to mount data after metadata decrypt\n");
++					LOGINFO("RMX3870 FBE: data mount failed after metadata\n");
+@@ -710 +782 @@
+-				LOGINFO("Unable to decrypt metadata encryption\n");
++				LOGINFO("RMX3870 FBE: metadata decryption failed\n");

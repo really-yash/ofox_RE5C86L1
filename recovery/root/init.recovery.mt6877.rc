@@ -3,6 +3,13 @@ on init
     setprop sys.usb.ffs.aio_compat 1
     setprop sys.usb.controller 11201000.usb0
 
+    # Only the two AIDL HALs use this private directory on tmpfs.
+    # Keep Binder and its NDK adapter together. The P1 vendor C++ runtime
+    # must still precede recovery's for the Trustonic binaries.
+    mkdir /dev/p1-binder 0755 root root
+    symlink /system/lib64/libbinder.so /dev/p1-binder/libbinder.so
+    symlink /system/lib64/libbinder_ndk.so /dev/p1-binder/libbinder_ndk.so
+
 # Recovery raises this trigger only after it has mounted the live vendor image.
 on property:recovery.p1.start_hal=1
     mkdir /mnt/vendor 0755 root root
@@ -45,7 +52,7 @@ service vendor.keymint-trustonic /vendor/bin/hw/android.hardware.security.keymin
     interface aidl android.hardware.security.keymint.IKeyMintDevice/default
     interface aidl android.hardware.security.secureclock.ISecureClock/default
     interface aidl android.hardware.security.sharedsecret.ISharedSecret/default
-    setenv LD_LIBRARY_PATH /vendor/lib64:/vendor/lib64/hw:/system/lib64:/system_root/system/lib64
+    setenv LD_LIBRARY_PATH /dev/p1-binder:/vendor/lib64:/vendor/lib64/hw:/system/lib64
     seclabel u:r:recovery:s0
     disabled
     oneshot
@@ -55,7 +62,7 @@ service vendor.gatekeeper-default /vendor/bin/hw/android.hardware.gatekeeper-ser
     user system
     group system
     interface aidl android.hardware.gatekeeper.IGatekeeper/default
-    setenv LD_LIBRARY_PATH /vendor/lib64:/vendor/lib64/hw:/system/lib64:/system_root/system/lib64
+    setenv LD_LIBRARY_PATH /dev/p1-binder:/vendor/lib64:/vendor/lib64/hw:/system/lib64
     seclabel u:r:recovery:s0
     disabled
     oneshot

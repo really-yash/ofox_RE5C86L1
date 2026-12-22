@@ -1,6 +1,6 @@
 # OrangeFox for realme P1 5G
 
-Experimental first-boot tree for **RMX3870 / RE5C86L1**, stock RMX3870_15.0.0.940(EX01). The first 12.1 image booted with working touch. The 14.1 builds have no hardware boot test. **Do not flash.** A broken vendor_boot can prevent both Android and recovery from starting.
+Experimental first-boot tree for **RMX3870 / RE5C86L1**, stock RMX3870_15.0.0.940(EX01). The first 12.1 image booted with working touch. Build 50938154677 booted on the P1 with storage still locked. The updated 14.1 test needs its own hardware check. **Do not flash.** A broken vendor_boot can prevent both Android and recovery from starting.
 
 **Avoid [build 50851971877](https://github.com/really-yash/ofox_RE5C86L1/actions/runs/50851971877).** Its recovery binary needs `libsysutils.so`, which the image omits. New builds check the bundled arm64 binaries and libraries for missing dependencies before upload. This cannot verify services on the installed vendor partition.
 
@@ -8,7 +8,7 @@ Targets OrangeFox fox_14.1, vendor_boot v4, MT6877, virtual A/B, GKI 6.6.82. The
 
 ## Android 15 storage test
 
-This branch uses Android 14 based OrangeFox 14.1 to support AIDL Gatekeeper, KeyMint and file-based encryption. It runs the Trustonic services from the installed vendor partition after OrangeFox maps it. It uses the original credential prompt. The four HAL declarations come from the stock recovery. The service paths still need confirmation on hardware. If storage stays locked, do not wipe data or metadata. Collect only the RMX3870 FBE messages from /tmp/recovery.log and the three service states. Never send a PIN, pattern, password or encryption keys.
+This branch uses Android 14 based OrangeFox 14.1 to support AIDL Gatekeeper, KeyMint and file-based encryption. It runs the Trustonic services from the installed vendor partition after OrangeFox maps it. It uses the original credential prompt. The four HAL declarations come from the stock recovery. The .940 full OTA matches the saved stock vendor_boot SHA-256. Its vendor/build.prop, three service paths and dependency lists were checked directly. The installed vendor is required to match incremental 1762018389218 and the October 2025 patch. Only the KeyMint and Gatekeeper processes get recovery's paired Binder libraries ahead of the P1 vendor libraries. The remaining vendor paths stay ahead of recovery for the Android 15 C++ runtime. No vendor service binaries are bundled. If storage stays locked, do not wipe data or metadata. Before rebooting, collect just the stage and service status lines with `adb shell 'grep "RMX3870 FBE:" /tmp/recovery.log'`. Never send a PIN, pattern, password or encryption keys.
 
 ## Scope
 
@@ -40,7 +40,7 @@ The build uses automatic parallelism as in [Heppy Singh’s tornado workflow](ht
 
 ## Image name and slot selection
 
-Actions packages the validated vendor_boot.img as `ofox.img`. Both filenames represent the same full image. The filename does not choose the slot. [Android fastboot](https://source.android.com/docs/core/ota/ab/ab_implement) targets the current slot by default when the bootloader reports `yes` for `fastboot getvar has-slot:vendor_boot`. If the answer is missing or negative, stop. This image is specific to the RMX3870 firmware above and has no hardware boot test.
+Actions packages the validated vendor_boot.img as `ofox.img`. Both filenames represent the same full image. The filename does not choose the slot. [Android fastboot](https://source.android.com/docs/core/ota/ab/ab_implement) targets the current slot by default when the bootloader reports `yes` for `fastboot getvar has-slot:vendor_boot`. If the answer is missing or negative, stop. This image is specific to the RMX3870 firmware above and needs testing on each new build.
 
 ## Checking both slots without flashing
 

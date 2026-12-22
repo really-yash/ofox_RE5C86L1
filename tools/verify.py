@@ -143,7 +143,19 @@ def main():
                  'system/bin/keystore2', 'system/etc/init/keystore2.rc', 'system/bin/adbd',
                  'twres/ui.xml', 'twres/pages/customization.xml'):
         require(image.get(path), 'missing ' + path)
-    require(b'RMX3870 FBE:' in image['system/bin/recovery'], 'Trustonic startup hook')
+    require(b'/dev/p1-binder/libbinder_ndk.so' in image['system/bin/recovery'],
+            'P1 Trustonic startup hook missing or stale')
+    require(b'ro.vendor.build.security_patch=2025-10-01' in image['prop.default'].splitlines(),
+            'wrong RMX3870 .940 vendor patch level')
+    rc = image['init.recovery.mt6877.rc'].decode()
+    for name in ('libbinder.so', 'libbinder_ndk.so'):
+        require(image.get('system/lib64/' + name) and
+                f'    symlink /system/lib64/{name} /dev/p1-binder/{name}' in rc.splitlines(),
+                'missing P1 Binder link ' + name)
+    for service in ('vendor.keymint-trustonic', 'vendor.gatekeeper-default'):
+        stanza = rc.split('service ' + service + ' ', 1)[-1].split('\n\n', 1)[0]
+        require('    setenv LD_LIBRARY_PATH /dev/p1-binder:/vendor/lib64:/vendor/lib64/hw:/system/lib64'
+                in stanza.splitlines(), 'wrong library order for ' + service)
     manifests = list((root / 'vendor/etc/vintf/manifest').glob('*trustonic*.xml'))
     require(len(manifests) == 4, 'Trustonic manifest count')
     for manifest in manifests:
