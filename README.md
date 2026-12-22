@@ -1,6 +1,8 @@
 # OrangeFox for realme P1 5G
 
-Experimental first-boot tree for **RMX3870 / RE5C86L1**, stock RMX3870_15.0.0.940(EX01). The first 12.1 image booted with working touch. This 14.1 test build is unverified. **Do not flash.** A broken vendor_boot can prevent both Android and recovery from starting.
+Experimental first-boot tree for **RMX3870 / RE5C86L1**, stock RMX3870_15.0.0.940(EX01). The first 12.1 image booted with working touch. The 14.1 builds have no hardware boot test. **Do not flash.** A broken vendor_boot can prevent both Android and recovery from starting.
+
+**Avoid [build 50851971877](https://github.com/really-yash/ofox_RE5C86L1/actions/runs/50851971877).** Its recovery binary needs `libsysutils.so`, which the image omits. New builds check the bundled arm64 binaries and libraries for missing dependencies before upload. This cannot verify services on the installed vendor partition.
 
 Targets OrangeFox fox_14.1, vendor_boot v4, MT6877, virtual A/B, GKI 6.6.82. The reference template contains the stock platform ramdisk, DTB and an empty recovery slot. **Never flash the template.** Other firmware builds and models are unsupported.
 
@@ -18,7 +20,7 @@ The first milestone is a visible 1080×2400 recovery UI, working input and USB d
 
 ## Building
 
-Use the manual **OrangeFox RMX3870** workflow under Actions, or a clean Linux x86_64 [OrangeFox 12.1 source checkout](https://gitlab.com/OrangeFox/sync) with Python 3.9+ and lz4. From its root run
+Use the manual **OrangeFox RMX3870** workflow under Actions, or a clean Linux x86_64 [OrangeFox 14.1 source checkout](https://gitlab.com/OrangeFox/sync) with Python 3.9+ and lz4. From its root run
 
 ```sh
 git clone -b fox_14.1 https://github.com/really-yash/ofox_RE5C86L1.git device/realme/RE5C86L1

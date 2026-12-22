@@ -57,6 +57,53 @@ def files(fragment):
         pos = align(end, 4)
 
 
+def needed(elf):
+    """Read DT_NEEDED without executing any target code."""
+    # Android can strip section headers. Walk the program headers instead.
+    phoff = unpack_from('<Q', elf, 32)[0]
+    size, count = unpack_from('<HH', elf, 54)
+    require(size == 56 and phoff + size * count <= len(elf), 'invalid ELF program headers')
+    headers = [unpack_from('<II6Q', elf, phoff + i * size) for i in range(count)]
+    for kind, _, offset, _, _, length, _, _ in headers:
+        if kind != 2:  # PT_DYNAMIC
+            continue
+        require(offset + length <= len(elf) and length % 16 == 0, 'invalid ELF dynamic table')
+        names = []
+        strings = None
+        for pos in range(offset, offset + length, 16):
+            tag, value = unpack_from('<qQ', elf, pos)
+            if tag == 0:
+                break
+            if tag == 1:  # DT_NEEDED
+                names.append(value)
+            if tag == 5:  # DT_STRTAB is a virtual address
+                strings = value
+        if not names:
+            continue
+        require(strings is not None, 'missing ELF string table')
+        for segment, _, start, addr, _, length, _, _ in headers:
+            if segment == 1 and addr <= strings < addr + length:  # PT_LOAD
+                base = start + strings - addr
+                for name in names:
+                    end = elf.find(b'\0', base + name, start + length)
+                    require(end > base + name, 'invalid ELF dependency name')
+                    yield elf[base + name:end].decode('ascii')
+                return
+        require(False, 'unmapped ELF string table')
+
+
+def check_libraries(image):
+    # Recovery must start before it can mount the installed system or vendor.
+    paths = {p for p, data in image.items() if p.startswith(('system/bin/', 'system/lib64/'))
+             and data.startswith(b'\x7fELF\x02\x01') and data[18:20] == b'\xb7\x00'}
+    for name in ('init', 'recovery', 'adbd', 'keystore2', 'servicemanager'):
+        require('system/bin/' + name in paths, 'missing arm64 executable ' + name)
+    missing = [f'{p} needs {lib}' for p in sorted(paths) for lib in needed(image[p])
+               if 'system/lib64/' + lib not in paths]
+    require(not missing, 'missing recovery libraries: ' + ', '.join(missing))
+    print(f'Checked shared library dependencies of {len(paths)} arm64 recovery files')
+
+
 def main():
     stock = (TREE / 'prebuilt/vendor_boot.template').read_bytes()
     require(sha256(stock).hexdigest() == TEMPLATE, 'template SHA-256 mismatch')
@@ -91,6 +138,7 @@ def main():
     require(original == preserved, 'command line, DTB or platform ramdisk changed')
     require(changed != recovery, 'recovery placeholder still present')
     image = files(changed)
+    check_libraries(image)
     for path in ('init', 'system/bin/init', 'system/bin/recovery', 'init.recovery.service.rc',
                  'system/bin/keystore2', 'system/etc/init/keystore2.rc', 'system/bin/adbd',
                  'twres/ui.xml', 'twres/pages/customization.xml'):
