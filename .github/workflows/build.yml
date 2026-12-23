@@ -39,7 +39,21 @@ jobs:
           mkdir -p "$HOME/fox/$tree"
           rsync -a --exclude=.git --exclude=.github ./ "$HOME/fox/$tree"/
           cd "$HOME/fox"
-          bash "$tree/tools/build.sh"
+          # Report progress even when Soong or a linker is silent.
+          (
+            while sleep 90; do
+              date -u
+              free -h
+              df -h /
+              ps -eo comm,rss --sort=-rss | head -6 || true
+              if [[ -f out/.ninja_log ]]; then wc -l out/.ninja_log; fi
+            done
+          ) &
+          monitor=$!
+          status=0
+          nice -n 5 bash "$tree/tools/build.sh" || status=$?
+          kill "$monitor" 2>/dev/null || true
+          if (( status )); then exit "$status"; fi
           cp out/target/product/RE5C86L1/vendor_boot.img "$GITHUB_WORKSPACE/ofox.img"
           cmp out/target/product/RE5C86L1/vendor_boot.img "$GITHUB_WORKSPACE/ofox.img"
       - uses: actions/upload-artifact@v5

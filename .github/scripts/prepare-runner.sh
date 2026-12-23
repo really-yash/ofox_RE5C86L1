@@ -45,8 +45,10 @@ free -h
 # Network downloads can overlap. Limit simultaneous compilers by RAM.
 sync_jobs=$((cpus * 3))
 (( sync_jobs <= 12 )) || sync_jobs=12
-jobs=$((cpus + 2))
-(( jobs <= memory / 2 )) || jobs=$((memory / 2))
+# Keep the Actions agent responsive during concurrent compiler and linker jobs.
+jobs=$cpus
+(( jobs <= 4 )) || jobs=4
+(( jobs <= memory / 3 )) || jobs=$((memory / 3))
 (( jobs >= 1 )) || jobs=1
 echo "Sync concurrency $sync_jobs, compiler concurrency $jobs"
 {
