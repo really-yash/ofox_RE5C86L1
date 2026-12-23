@@ -1,6 +1,6 @@
-# OrangeFox for realme P1 5G
+# OrangeFox for realme Narzo 70 5G and P1 5G
 
-Experimental first-boot tree for **RMX3870 / RE5C86L1**, stock RMX3870_15.0.0.940(EX01). The first 12.1 image booted with working touch. Build 50938154677 booted on the P1 with storage still locked. The updated 14.1 test needs its own hardware check. **Do not flash.** A broken vendor_boot can prevent both Android and recovery from starting.
+Experimental RE5C86L1 recovery for RMX3869_15.0.0.940(EX01) and RMX3870_15.0.0.940(EX01). Both stock vendor_boot images match the SHA-256 below. The Narzo 70 booted build 51036475964 with storage still locked. The new test adds the VINTF base manifests for service discovery, waits for KeyMint and Gatekeeper before starting Keystore2, and enables recovery logging in memory. **Do not flash without a proven restore path.** Boot and decryption still need hardware confirmation.
 
 **Avoid [build 50851971877](https://github.com/really-yash/ofox_RE5C86L1/actions/runs/50851971877).** Its recovery binary needs `libsysutils.so`, which the image omits. New builds check the bundled arm64 binaries and libraries for missing dependencies before upload. This cannot verify services on the installed vendor partition.
 
@@ -8,7 +8,7 @@ Targets OrangeFox fox_14.1, vendor_boot v4, MT6877, virtual A/B, GKI 6.6.82. The
 
 ## Android 15 storage test
 
-This branch uses Android 14 based OrangeFox 14.1 to support AIDL Gatekeeper, KeyMint and file-based encryption. It runs the Trustonic services from the installed vendor partition after OrangeFox maps it. It uses the original credential prompt. The four HAL declarations come from the stock recovery. The .940 full OTA matches the saved stock vendor_boot SHA-256. Its vendor/build.prop, three service paths and dependency lists were checked directly. The installed vendor is required to match incremental 1762018389218 and the October 2025 patch. Only the KeyMint and Gatekeeper processes get recovery's paired Binder libraries ahead of the P1 vendor libraries. The remaining vendor paths stay ahead of recovery for the Android 15 C++ runtime. No vendor service binaries are bundled. If storage stays locked, do not wipe data or metadata. Before rebooting, collect just the stage and service status lines with `adb shell 'grep "RMX3870 FBE:" /tmp/recovery.log'`. Never send a PIN, pattern, password or encryption keys.
+This branch uses Android 14 based OrangeFox 14.1 to support AIDL Gatekeeper, KeyMint and file-based encryption. It runs the Trustonic services from the installed vendor partition after OrangeFox maps it. It uses the original credential prompt. The four HAL declarations come from the stock recovery. The .940 full OTA matches the saved stock vendor_boot SHA-256. Its vendor/build.prop, three service paths and dependency lists were checked directly. The installed vendor is required to match incremental 1762018389218 and the October 2025 patch. Only the KeyMint and Gatekeeper processes get recovery's paired Binder libraries ahead of the P1 vendor libraries. The remaining vendor paths stay ahead of recovery for the Android 15 C++ runtime. No vendor service binaries are bundled. If storage stays locked, do not wipe data or metadata. Before rebooting, collect just the stage and service status lines with `adb shell 'grep "RE5C86L1 FBE:" /tmp/recovery.log'`. Never send a PIN, pattern, password or encryption keys.
 
 ## Scope
 
@@ -20,7 +20,7 @@ The first milestone is a visible 1080×2400 recovery UI, working input and USB d
 
 ## Building
 
-Use the manual **OrangeFox RMX3870** workflow under Actions, or a clean Linux x86_64 [OrangeFox 14.1 source checkout](https://gitlab.com/OrangeFox/sync) with Python 3.9+ and lz4. From its root run
+Use the manual **OrangeFox RE5C86L1** workflow under Actions, or a clean Linux x86_64 [OrangeFox 14.1 source checkout](https://gitlab.com/OrangeFox/sync) with Python 3.9+ and lz4. From its root run
 
 ```sh
 git clone -b fox_14.1 https://github.com/really-yash/ofox_RE5C86L1.git device/realme/RE5C86L1

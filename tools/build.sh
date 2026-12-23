@@ -8,8 +8,11 @@ python3 "$tree/tools/verify.py" || exit 1
 # The vendor partition is available just before recovery starts FBE.
 pm=bootable/recovery/partitionmanager.cpp
 if ! grep -q 'StartP1Trustonic' "$pm"; then
-    patch --batch -p1 < "$tree/tools/trustonic.patch" || exit 1
+    patch --batch --forward --fuzz=0 -p1 < "$tree/tools/trustonic.patch" || exit 1
 fi
+# Reject a stale or partially patched checkout before compiling.
+grep -q 'recovery.p1.start_keystore' "$pm" &&
+    patch --batch --dry-run --fuzz=0 -R -p1 < "$tree/tools/trustonic.patch" || exit 1
 grep -q 'aidl/android/hardware/gatekeeper/IGatekeeper.h' system/vold/Decrypt.cpp || {
     echo "Missing AIDL Gatekeeper support in system/vold" >&2
     exit 1

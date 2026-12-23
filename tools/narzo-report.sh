@@ -70,7 +70,7 @@ events() {
 dmesg 2>/dev/null | events
 events < /tmp/recovery.log
 if [ "$(getprop init.svc.logd)" = running ]; then
-    timeout 4 logcat -b main -b crash -d -t 500 2>/dev/null | events
+    timeout 4 logcat -b main -b system -b crash -d -t 500 2>/dev/null | events
 else
     echo 'logd unavailable. Service crash messages may be missing.'
 fi

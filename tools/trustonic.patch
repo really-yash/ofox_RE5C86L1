@@ -7,7 +7,7 @@
 +#include <android/binder_ibinder.h>
  #include <android-base/strings.h>
  #include <fstab/fstab.h>
-@@ -677,4 +679,65 @@
+@@ -677,4 +679,74 @@
  }
  
 +#ifdef TW_INCLUDE_CRYPTO
@@ -18,7 +18,7 @@
 +    if (!android::base::ReadFileToString("/vendor/build.prop", &props) ||
 +        props.find("\nro.vendor.build.version.incremental=1762018389218\n") == std::string::npos ||
 +        props.find("\nro.vendor.build.security_patch=2025-10-01\n") == std::string::npos) {
-+        LOGERR("RMX3870 FBE: expected P1 .940 vendor unavailable\n");
++        LOGERR("RE5C86L1 FBE: expected RE5C86L1 .940 vendor unavailable\n");
 +        return false;
 +    }
 +    for (const char* file : {
@@ -27,7 +27,7 @@
 +             "/vendor/lib64/libc++.so",
 +             "/vendor/lib64/libMcClient.so"}) {
 +        if (access(file, R_OK) != 0) {
-+            LOGERR("RMX3870 FBE: missing runtime %s\n", file);
++            LOGERR("RE5C86L1 FBE: missing runtime %s\n", file);
 +            return false;
 +        }
 +    }
@@ -36,63 +36,84 @@
 +             "/vendor/bin/hw/android.hardware.security.keymint@3.0-service.trustonic_norkp",
 +             "/vendor/bin/hw/android.hardware.gatekeeper-service.trustonic"}) {
 +        if (access(file, X_OK) != 0) {
-+            LOGERR("RMX3870 FBE: unavailable %s\n", file);
++            LOGERR("RE5C86L1 FBE: unavailable %s\n", file);
 +            return false;
 +        }
 +    }
 +    if (!android::base::SetProperty("recovery.p1.start_hal", "1")) {
-+        LOGERR("RMX3870 FBE: failed to trigger Trustonic startup\n");
++        LOGERR("RE5C86L1 FBE: failed to trigger Trustonic startup\n");
 +        return false;
 +    }
-+    int remaining = 200;
-+    for (const char* name : {
-+             "android.hardware.security.keymint.IKeyMintDevice/default",
-+             "android.hardware.gatekeeper.IGatekeeper/default",
-+             "android.system.keystore2.IKeystoreService/default"}) {
++    // The stock HALs have to register before Keystore2 can initialize.
++    auto wait_for_service = [](const char* name, int& remaining) {
 +        AIBinder* service = nullptr;
 +        while (!(service = AServiceManager_checkService(name)) && remaining > 0) {
 +            --remaining;
 +            usleep(100000);
 +        }
 +        if (!service) {
-+            LOGERR("RMX3870 FBE: timeout waiting for %s\n", name);
++            LOGERR("RE5C86L1 FBE: timeout waiting for %s declared=%d\n", name, AServiceManager_isDeclared(name));
 +            for (const char* prop : {"ro.vendor.trustonic.ready", "init.svc.mobicore",
 +                                    "init.svc.vendor.keymint-trustonic",
 +                                    "init.svc.vendor.gatekeeper-default", "init.svc.keystore2"}) {
-+                LOGINFO("RMX3870 FBE: %s=%s\n", prop,
++                LOGINFO("RE5C86L1 FBE: %s=%s\n", prop,
 +                        android::base::GetProperty(prop, "unset").c_str());
 +            }
 +            return false;
 +        }
 +        AIBinder_decStrong(service);
++        return true;
++    };
++    int hal_wait = 200;
++    if (!wait_for_service("android.hardware.security.keymint.IKeyMintDevice/default", hal_wait) ||
++        !wait_for_service("android.hardware.gatekeeper.IGatekeeper/default", hal_wait))
++        return false;
++    if (!android::base::SetProperty("recovery.p1.start_keystore", "1")) {
++        LOGERR("RE5C86L1 FBE: Keystore2 start trigger failed\n");
++        return false;
 +    }
-+    LOGINFO("RMX3870 FBE: Trustonic and Keystore2 registered\n");
++    int ks_wait = 100;
++    if (!wait_for_service("android.system.keystore2.IKeystoreService/default", ks_wait))
++        return false;
++    LOGINFO("RE5C86L1 FBE: Trustonic and Keystore2 registered\n");
 +    return true;
 +}
 +#endif
 +
  void TWPartitionManager::Decrypt_Data() {
  	#ifdef TW_INCLUDE_CRYPTO
-@@ -687,4 +750,13 @@
+@@ -687,4 +759,13 @@
  				Mount_By_Path(Decrypt_Data->Key_Directory, false);
  		if (!Decrypt_Data->Key_Directory.empty()) {
 +			if (!Key_Directory_Partition || !Key_Directory_Partition->Is_Mounted()) {
-+				LOGERR("RMX3870 FBE: metadata unavailable\n");
++				LOGERR("RE5C86L1 FBE: metadata unavailable\n");
 +				return;
 +			}
 +			if (!Is_Mounted_By_Path("/vendor") && !Mount_By_Path("/vendor", false)) {
-+				LOGERR("RMX3870 FBE: vendor mount failed\n");
++				LOGERR("RE5C86L1 FBE: vendor mount failed\n");
 +				return;
 +			}
 +			if (!StartP1Trustonic()) return;
  			Set_Crypto_Type("file");
  #ifdef TW_INCLUDE_FBE_METADATA_DECRYPT
-@@ -703 +775 @@
+@@ -703 +784 @@
 -						LOGERR("Unable to decrypt FBE device\n");
-+						LOGERR("RMX3870 FBE: device storage setup failed\n");
-@@ -707 +779 @@
++						LOGERR("RE5C86L1 FBE: device storage setup failed\n");
+@@ -707 +788 @@
 -					LOGINFO("Failed to mount data after metadata decrypt\n");
-+					LOGINFO("RMX3870 FBE: data mount failed after metadata\n");
-@@ -710 +782 @@
++					LOGINFO("RE5C86L1 FBE: data mount failed after metadata\n");
+@@ -710 +791 @@
 -				LOGINFO("Unable to decrypt metadata encryption\n");
-+				LOGINFO("RMX3870 FBE: metadata decryption failed\n");
++				LOGINFO("RE5C86L1 FBE: metadata decryption failed\n");
+--- a/bootable/recovery/etc/init/keystore2.rc
++++ b/bootable/recovery/etc/init/keystore2.rc
+@@ -9 +9 @@
+-on late-init
++on property:recovery.p1.start_keystore=1
+@@ -13,0 +14,2 @@
++    disabled
++    oneshot
+--- a/bootable/recovery/etc/init.recovery.logd.rc
++++ b/bootable/recovery/etc/init.recovery.logd.rc
+@@ -5,0 +6 @@
++    socket logd stream 0660 root log

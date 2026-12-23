@@ -1,4 +1,4 @@
-name: OrangeFox RMX3870
+name: OrangeFox RE5C86L1
 on:
   workflow_dispatch:
 concurrency: rmx3870-build
@@ -44,7 +44,7 @@ jobs:
           cmp out/target/product/RE5C86L1/vendor_boot.img "$GITHUB_WORKSPACE/ofox.img"
       - uses: actions/upload-artifact@v5
         with:
-          name: RMX3870-14.1-FBE-TEST
+          name: RMX3869-RMX3870-940-FBE-TEST-${{ github.run_id }}
           path: ofox.img
           if-no-files-found: error
           retention-days: 7

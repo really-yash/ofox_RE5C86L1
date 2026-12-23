@@ -1,6 +1,7 @@
 """Check RMX3870 reference files and, optionally, an OrangeFox vendor_boot."""
 from hashlib import sha256
 from pathlib import Path
+from xml.etree import ElementTree as ET
 from struct import unpack_from
 import subprocess
 import sys
@@ -96,12 +97,38 @@ def check_libraries(image):
     # Recovery must start before it can mount the installed system or vendor.
     paths = {p for p, data in image.items() if p.startswith(('system/bin/', 'system/lib64/'))
              and data.startswith(b'\x7fELF\x02\x01') and data[18:20] == b'\xb7\x00'}
-    for name in ('init', 'recovery', 'adbd', 'keystore2', 'servicemanager'):
+    for name in ('init', 'recovery', 'adbd', 'keystore2', 'servicemanager', 'logd'):
         require('system/bin/' + name in paths, 'missing arm64 executable ' + name)
     missing = [f'{p} needs {lib}' for p in sorted(paths) for lib in needed(image[p])
                if 'system/lib64/' + lib not in paths]
     require(not missing, 'missing recovery libraries: ' + ', '.join(missing))
     print(f'Checked shared library dependencies of {len(paths)} arm64 recovery files')
+
+
+def check_startup(image):
+    # The normal service manager reads the fragment directories only when
+    # their base manifests are present, including before vendor is mounted.
+    for partition, kind in [('system', 'framework'), ('vendor', 'device')]:
+        path = partition + '/etc/vintf/manifest.xml'
+        require(image.get(path), 'missing ' + path)
+        root = ET.fromstring(image[path])
+        require(root.tag == 'manifest' and root.get('type') == kind and
+                root.get('version') == '8.0', 'invalid ' + path)
+    path = 'system/etc/vintf/manifest/android.system.keystore2-service.xml'
+    require(image.get(path), 'missing Keystore2 declaration')
+    service = ET.fromstring(image[path])
+    require(service.findtext('hal/name') == 'android.system.keystore2' and
+            service.findtext('hal/interface/name') == 'IKeystoreService' and
+            service.findtext('hal/interface/instance') == 'default', 'Keystore2 instance')
+    ks = image['system/etc/init/keystore2.rc'].decode().splitlines()
+    require('on property:recovery.p1.start_keystore=1' in ks and 'on late-init' not in ks
+            and '    disabled' in ks and '    oneshot' in ks
+            and b'recovery.p1.start_keystore' in image['system/bin/recovery'],
+            'incorrect Keystore2 startup order')
+    logd = image.get('init.recovery.logd.rc', b'')
+    for socket in (b'logd', b'logdr', b'logdw'):
+        require(b'socket ' + socket + b' ' in logd, 'missing logd socket ' + socket.decode())
+    print('Verified VINTF manifests, Keystore2 trigger and logd sockets')
 
 
 def main():
@@ -138,6 +165,7 @@ def main():
     require(original == preserved, 'command line, DTB or platform ramdisk changed')
     require(changed != recovery, 'recovery placeholder still present')
     image = files(changed)
+    check_startup(image)
     check_libraries(image)
     for path in ('init', 'system/bin/init', 'system/bin/recovery', 'init.recovery.service.rc',
                  'system/bin/keystore2', 'system/etc/init/keystore2.rc', 'system/bin/adbd',

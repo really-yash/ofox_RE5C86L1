@@ -63,9 +63,8 @@ TW_INCLUDE_CRYPTO := true
 TW_INCLUDE_CRYPTO_FBE := true
 TW_INCLUDE_FBE_METADATA_DECRYPT := true
 TW_USE_FSCRYPT_POLICY := 2
-# fox_14.1 links recovery and libtar against libsysutils for FBE, but
-# its default ramdisk copy is conditional on TARGET_USES_LOGD.
-TW_RECOVERY_ADDITIONAL_RELINK_LIBRARY_FILES += $(TARGET_OUT_SHARED_LIBRARIES)/libsysutils.so
+# Include the in-memory log service and the libsysutils dependency of FBE.
+TARGET_USES_LOGD := true
 # Run the installed Trustonic HALs from the active, read-only vendor partition.
 TW_USES_VENDOR_LIBS := true
 BOARD_ROOT_EXTRA_FOLDERS += metadata
